@@ -181,7 +181,7 @@ function layout({ page, title, body, sidebar = '', toc = '', mermaid = false, bo
 <meta name="site-root" content="${r('index.html').replace(/index\.html$/, '')}">
 <meta name="page-path" content="${esc(page)}">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="${r('assets/style.css')}">
 <script>try{var t=JSON.parse(localStorage.getItem('si:theme'));if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark'}catch(e){}</script>
 </head>
