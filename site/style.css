@@ -336,3 +336,4 @@ details[open] > summary.callout-title::after { transform: rotate(90deg); }
 }
 li.task { list-style: none; margin-left: -1.3em; }
 li.task input { accent-color: var(--right); width: 16px; height: 16px; vertical-align: -2px; margin-right: 6px; }
+.book-name { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }

@@ -3,4 +3,3 @@ dist/
 .DS_Store
 .obsidian/workspace*.json
 .trash/
-.sync.log

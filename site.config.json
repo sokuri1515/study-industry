@@ -3,11 +3,9 @@
   "subtitle": "투자를 위한 산업별 인터랙티브 스터디북",
   "contentDir": "vault",
   "outDir": "dist",
-  "folders": {
-    "books": "01_산업",
-    "glossary": "02_용어",
-    "companies": "03_기업",
-    "inbox": "00_Inbox"
-  },
-  "exclude": ["99_Templates", ".obsidian", ".trash"]
+  "include": ["03. RESOURCE/투자/산업공부"],
+  "pullLinkedDepth": 1,
+  "folders": { "inbox": "00_Inbox" },
+  "exclude": [".obsidian", ".trash", "node_modules"],
+  "excludePaths": ["03. RESOURCE/투자/산업공부/_templates"]
 }

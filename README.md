@@ -1,91 +1,76 @@
 # 📚 산업 공부 노트
 
-투자를 위한 산업별 공부를 **Obsidian에서 쌓고**, **인터랙티브 웹 스터디북으로 읽는** 시스템.
+투자를 위한 산업별 공부를 **Obsidian 볼트에 쌓고**, **인터랙티브 웹 스터디북으로 읽는** 도구.
+
+- 지식의 원천은 Mac의 Obsidian 볼트(`~/Documents/Obsidian Vault`, PARA 구조)다.
+- 이 저장소는 그 볼트를 읽어 웹 스터디북을 만드는 **빌드 도구**와, 클라우드에서 작업할 때 쓰는 **임시 작업 공간 `vault/`** 로 이루어진다.
+- `vault/`는 실제 볼트와 같은 폴더 구조라서 Mac으로 옮길 때 겹쳐 복사하면 된다 → [MAC_이관_가이드.md](MAC_이관_가이드.md)
 
 ```
- ┌─────────────── Mac ───────────────┐          ┌──────── GitHub ────────┐          ┌──── 웹 ────┐
- │ Obsidian 볼트                      │  sync    │ vault/ (마크다운)       │  Actions │ 인터랙티브  │
- │  └ 30_Resources/산업공부 ──symlink──┼─────────▶│                        ├─────────▶│ 스터디북    │
- │     (= 이 저장소의 vault/)          │◀─────────┤ Claude 리서치 노트 push │  build   │ (Pages)    │
- └────────────────────────────────────┘ 10분마다 └────────────────────────┘          └────────────┘
+ 클라우드 Claude ──쓰기──▶ 저장소 vault/ ──migrate-to-mac.sh──▶ Mac Obsidian 볼트
+                                                                  │  ▲
+                                               Mac Claude ──쓰기──┘  │
+                                                                  ▼  │
+                                              build-from-vault.sh ──▶ 웹 스터디북(dist/)
 ```
 
-- **모든 지식은 Obsidian 마크다운**(`vault/`)에만 존재한다. 웹사이트는 그걸 읽어서 만든 결과물일 뿐.
-- 내가 Obsidian에서 쓴 노트 → 자동 push → 사이트에 반영
-- Claude에게 리서치를 시키면 → `vault/`에 노트로 커밋 → 내 Obsidian에 자동으로 들어옴
+## 현재 들어 있는 책
+
+| 책 | 챕터 |
+|---|---|
+| 🔬 반도체 — 메모리 사이클과 AI | 산업 지도 · 메모리 사이클 · HBM과 AI 서버 · 투자 체크리스트 |
+| 📡 통신·네트워크 — 통신사, 장비, AI 데이터센터 연결 | 산업 지도 · 통신서비스 비즈니스 모델 · 통신장비 사이클과 6G · AI 데이터센터 네트워크 · 투자 체크리스트 |
+
+용어 28개, 기업 17개, 리서치 원문 요약 5개(`00_Inbox`)가 함께 들어 있다.
 
 ## 웹 스터디북 기능
 
 | 기능 | 설명 |
 |---|---|
-| 서재 / 책 / 챕터 | `01_산업/<산업>/` 폴더 하나가 책 한 권. 표지·목차·이전/다음 |
-| 읽기 진행률 | 챕터 끝까지 읽으면 자동 완료 체크, 책별 진행 바, "이어 읽기" |
-| 용어 팝오버 | `[[용어]]` 링크에 마우스 오버 → 정의 미리보기 (Obsidian 페이지 미리보기처럼) |
-| 퀴즈 | ` ```quiz ` — 즉시 채점, 해설, 결과 저장 |
-| 차트 | ` ```chart ` — 라인/바, 툴팁, 범례 토글, 이벤트 마커 |
-| 시나리오 계산기 | ` ```calc ` — 슬라이더로 가정 바꾸면 결과 즉시 계산 |
-| 플래시카드 · 연표 · 비교표 | ` ```cards ` ` ```timeline ` ` ```compare ` |
-| 다이어그램 | ` ```mermaid ` (Obsidian과 동일) |
-| 콜아웃 | `> [!key]` `> [!invest]` `> [!risk]` … 접기(`-`) 지원 |
-| 백링크 · 지식 그래프 · 태그 | 노트 간 연결을 웹에서 탐색 |
-| 검색 | `/` 또는 `⌘K` |
-| 다크 모드 · 모바일 | 지원 |
+| 서재 / 책 / 챕터 | 노트 frontmatter `type: book/chapter` + `industry`로 책 구성. 표지·목차·이전/다음 |
+| 읽기 진행률 | 챕터 끝까지 읽으면 자동 완료, 책별 진행 바, "이어 읽기" |
+| 용어 팝오버 | `[[용어]]` 링크에 마우스 오버 → 정의 미리보기 |
+| 퀴즈 · 차트 · 계산기 | ` ```quiz ` ` ```chart ` ` ```calc ` — 즉시 채점, 툴팁 차트, 슬라이더 시나리오 |
+| 카드 · 연표 · 비교표 | ` ```cards ` ` ```timeline ` ` ```compare ` |
+| 다이어그램 · 콜아웃 | ` ```mermaid `, `> [!key]` `> [!invest]` `> [!risk]` (접기 지원) |
+| 출처 노트 | 챕터 `sources`에 연결된 `00_Inbox` 원문 요약도 함께 게시 |
+| 백링크 · 지식 그래프 · 태그 · 검색(`/`) · 다크 모드 | |
 
-인터랙티브 블록은 **Obsidian에서는 코드블록으로 보이고**, 웹에서는 위젯으로 동작한다. 문법은 `vault/99_Templates/인터랙티브-블록-예시.md`.
+인터랙티브 블록은 Obsidian에서는 코드블록으로 보이고 웹에서만 위젯이 된다. 문법: `vault/03. RESOURCE/투자/산업공부/_templates/인터랙티브-블록-예시.md`
 
-## Mac 설정 (1회)
+**웹에 나오는 범위**: `site.config.json`의 `include`(기본 `03. RESOURCE/투자/산업공부`) 아래 노트 + 그 노트들이 링크한 노트. 볼트의 다른 개인 노트는 포함되지 않는다. 숨기려면 frontmatter `publish: false`.
 
-```bash
-# 1) 저장소 받기 (Obsidian 볼트 바깥 아무 곳)
-git clone https://github.com/sokuri1515/study-industry.git ~/dev/study-industry
-cd ~/dev/study-industry
+## 사용법
 
-# 2) vault/ 를 내 Obsidian 볼트 안에 연결 + 10분마다 자동 동기화 등록
-./scripts/install-mac.sh "$HOME/경로/내Obsidian볼트" "30_Resources/산업공부"
-```
-
-이제 Obsidian 좌측에 `30_Resources/산업공부` 폴더가 보인다. 그 안에서 평소처럼 쓰면 된다.
-
-- 수동 동기화: `./scripts/mac-sync.sh`
-- Obsidian 템플릿: 설정 → 코어 플러그인 → 템플릿 → 템플릿 폴더를 `30_Resources/산업공부/99_Templates`로
-- 기존 볼트의 노트도 쓰고 싶다면: 해당 노트를 `산업공부/00_Inbox`로 옮기거나 복사하면 Claude와 웹사이트 모두에서 쓸 수 있다.
-
-> **대안**: 볼트 전체를 Git으로 관리하고 싶다면 볼트 루트를 이 저장소로 만들고 `site.config.json`의 `contentDir`을 볼트 경로로 바꾸면 된다. 공개하기 싫은 노트는 `publish: false`.
-
-## Claude로 리서치하기
-
-Claude Code(클라우드/로컬)에서 이 저장소를 열고 이렇게 요청하면 된다:
-
-- "2차전지 산업 책 만들어줘" → `01_산업/2차전지/` 에 챕터·퀴즈·차트까지 작성
-- "00_Inbox에 있는 조선 관련 노트들 정리해서 조선 책에 반영해줘"
-- "삼성전기 기업 노트 만들고 MLCC 용어 추가해줘"
-- "반도체 4장 체크리스트에 이번 분기 실적 반영해줘"
-
-Claude는 `CLAUDE.md`의 규칙(폴더 구조, frontmatter, 출처 표기, 인터랙티브 블록)을 따른다. 클라우드 세션은 별도 브랜치에 push하므로, 확인 후 `main`에 병합하면 Mac 동기화로 내 Obsidian에 들어온다.
-
-## 웹 배포
-
-`main`에 push하면 `.github/workflows/deploy.yml`이 GitHub Pages로 배포한다.
-저장소 Settings → Pages → Source를 **GitHub Actions**로 설정. (비공개 저장소의 Pages는 유료 플랜 필요 — 무료라면 Cloudflare Pages/Netlify에 저장소 연결, build: `npm run build`, output: `dist`.)
-
-로컬 미리보기:
 ```bash
 npm install
-npm run dev     # http://localhost:4321
+npm run check        # 링크 · YAML 검증
+npm run dev          # 저장소 vault/로 빌드 + http://localhost:4321
+
+# Mac에서 실제 볼트로
+./scripts/migrate-to-mac.sh [--apply]      # vault/ → 볼트 (덮어쓰지 않음)
+./scripts/build-from-vault.sh --serve      # 볼트로 빌드 + 미리보기
 ```
+
+Claude에게 요청하는 예:
+- "2차전지 산업 책 만들어줘"
+- "통신·네트워크 책 4장에 이번 분기 아리스타 실적 반영해줘"
+- "00_Inbox에 있는 조선 관련 노트 정리해서 조선 책으로 만들어줘"
+
+Claude는 `CLAUDE.md`의 규칙(폴더, frontmatter, 출처 노트, 인터랙티브 블록)을 따른다.
+
+## 배포 (선택)
+
+`dist/`는 순수 정적 파일이다. Cloudflare Pages / Netlify에 올리거나, 저장소 `vault/` 기준으로는 `.github/workflows/deploy.yml`(GitHub Pages)이 `main` push 시 배포한다. 비공개 저장소의 GitHub Pages는 유료 플랜이 필요하다.
 
 ## 구조
 
 ```
-vault/              ← Obsidian 노트 (유일한 원천)
-  00_Inbox/         리서치 원문·요약 (정리 전)
-  01_산업/<산업>/    책 표지 + 챕터
-  02_용어/          용어 노트 (팝오버)
-  03_기업/          기업 노트
-  99_Templates/     Obsidian 템플릿 (빌드 제외)
-  _attachments/     이미지·PDF
-build/              마크다운 → HTML 변환기 (위키링크·콜아웃·임베드·태그·인터랙티브 블록)
-site/               웹 스타일·스크립트
-scripts/            Mac 동기화
-CLAUDE.md           Claude 작업 규칙
+vault/                 ← 클라우드 작업 공간 (실제 볼트와 같은 구조)
+build/                 ← 마크다운 → HTML 변환기
+site/                  ← 웹 스타일 · 스크립트
+scripts/               ← Mac 이관 · 볼트 빌드
+site.config.json       ← 공개 범위(include) 등
+CLAUDE.md              ← Claude 작업 규칙
+MAC_이관_가이드.md
 ```

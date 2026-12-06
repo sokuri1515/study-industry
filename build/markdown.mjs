@@ -67,9 +67,10 @@ export function createMarkdown(ctx) {
 
   md.renderer.rules.wikilink = (tokens, idx, _opts, env) => {
     const { name, heading, alias } = parseTarget(tokens[idx].content);
-    const label = alias || (name ? name : heading) + (name && heading ? ` › ${heading}` : '');
-    if (!name && heading) return `<a class="internal" href="#${esc(slugifyHeading(heading))}">${esc(label)}</a>`;
+    if (!name && heading) return `<a class="internal" href="#${esc(slugifyHeading(heading))}">${esc(alias || heading)}</a>`;
     const note = ctx.resolve(name);
+    const shown = note && note.title ? note.title : name.split('/').pop();
+    const label = alias || shown + (heading ? ` › ${heading}` : '');
     if (!note) return `<span class="unresolved" title="아직 작성되지 않은 노트">${esc(label)}</span>`;
     env.links?.add(note.id);
     const hash = heading ? `#${encodeURIComponent(slugifyHeading(heading))}` : '';

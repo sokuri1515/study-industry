@@ -13,7 +13,7 @@
   };
   const href = (p) => ROOT + encodeURI(p);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const KIND = { book: '책', chapter: '챕터', term: '용어', company: '기업', inbox: 'Inbox', note: '노트' };
+  const KIND = { book: '책', chapter: '챕터', term: '용어', company: '기업', source: '자료', inbox: 'Inbox', note: '노트' };
 
   // ---------------------------------------------------------------- theme & menu
   $('#theme-btn')?.addEventListener('click', () => {

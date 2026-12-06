@@ -17,50 +17,77 @@ const warnings = [];
 const errors = [];
 
 // ---------------------------------------------------------------- collect files
+// CONTENT is the Obsidian vault root (here: ./vault mirrors the Mac vault layout;
+// on the Mac: CONTENT_DIR="$HOME/Documents/Obsidian Vault").
+// Only notes under `include` are published, plus notes they link to (sources, related, [[links]])
+// so source notes in 00_Inbox etc. come along without publishing the whole vault.
 function walk(dir, rel = '') {
   const out = [];
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     if (ent.name.startsWith('.') || config.exclude.includes(ent.name) || ent.name === 'node_modules') continue;
     const r = rel ? `${rel}/${ent.name}` : ent.name;
     if (ent.isDirectory()) out.push(...walk(path.join(dir, ent.name), r));
-    else out.push(r);
+    else out.push(r.normalize('NFC'));
   }
   return out;
 }
 const files = walk(CONTENT);
-const mdFiles = files.filter((f) => f.endsWith('.md'));
+const mdAll = files.filter((f) => f.endsWith('.md'));
 const assetFiles = files.filter((f) => !f.endsWith('.md'));
+const INCLUDE = (process.env.INCLUDE ? process.env.INCLUDE.split(',') : config.include || ['']).map((p) => p.normalize('NFC').replace(/\/$/, ''));
+const inScope = (rel) => INCLUDE.some((p) => !p || rel.startsWith(p + '/'));
+const excludedByPath = (rel) => (config.excludePaths || []).some((p) => rel.startsWith(p));
+const mdByKey = new Map();
+for (const f of mdAll) {
+  const id = f.replace(/\.md$/, '').toLowerCase();
+  if (!mdByKey.has(id)) mdByKey.set(id, f);
+  const b = path.posix.basename(id);
+  if (!mdByKey.has(b)) mdByKey.set(b, f);
+}
 
 const slug = (s) => s.normalize('NFC').trim().replace(/[\s/\\?%*:|"<>#]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 const toDate = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d) : '');
+const TYPE_KIND = { book: 'book', chapter: 'chapter', term: 'term', company: 'company', source: 'source' };
 
 // ---------------------------------------------------------------- notes
 const notes = [];
-for (const rel of mdFiles) {
+const loaded = new Set();
+function load(rel, pulled) {
+  if (loaded.has(rel)) return null;
+  loaded.add(rel);
+  if (excludedByPath(rel)) return null;
   const raw = fs.readFileSync(path.join(CONTENT, rel), 'utf8');
   let parsed;
-  try { parsed = matter(raw); } catch (e) { errors.push(`${rel}: frontmatter 오류 ${e.message}`); continue; }
+  try { parsed = matter(raw); } catch (e) { errors.push(`${rel}: frontmatter 오류 ${e.message}`); return null; }
   const fm = parsed.data || {};
-  if (fm.publish === false) continue;
+  if (fm.publish === false) return null;
   const parts = rel.split('/');
   const base = parts[parts.length - 1].replace(/\.md$/, '');
   const stat = fs.statSync(path.join(CONTENT, rel));
   const note = {
-    id: rel.replace(/\.md$/, ''), rel, base, fm, body: parsed.content,
+    id: rel.replace(/\.md$/, ''), rel, base, fm, body: parsed.content, pulled,
     title: fm.title || base.replace(/^\d+[\s._-]+/, ''),
     tags: [].concat(fm.tags || []).map(String).map((t) => t.replace(/^#/, '')),
     aliases: [].concat(fm.aliases || []).map(String),
-    updated: toDate(fm.updated || fm.created) || stat.mtime.toISOString().slice(0, 10),
-    kind: 'note',
+    updated: toDate(fm.updated || fm.date_modified || fm.date_created || fm.created) || stat.mtime.toISOString().slice(0, 10),
+    kind: TYPE_KIND[fm.type] || (parts[0] === F.inbox ? 'inbox' : pulled ? 'source' : 'note'),
   };
-  if (parts[0] === F.books && parts.length >= 3) {
-    note.book = parts[1];
-    const isIndex = parts.length === 3 && (base === '_index' || base === parts[1] || fm.type === 'book');
-    note.kind = isIndex ? 'book' : 'chapter';
-  } else if (parts[0] === F.glossary) note.kind = 'term';
-  else if (parts[0] === F.companies) note.kind = 'company';
-  else if (parts[0] === F.inbox) note.kind = 'inbox';
+  if (note.kind === 'book' || note.kind === 'chapter') note.book = String(fm.industry || parts[parts.length - 2] || base);
   notes.push(note);
+  return note;
+}
+function linkTargets(n) {
+  const strs = [n.body, ...[].concat(n.fm.sources || [], n.fm.related || []).map(String)].join('\n');
+  return [...strs.matchAll(/!?\[\[([^\]]+)\]\]/g)].map((m) => m[1].replace(/\\\|/g, '|').split('|')[0].split('#')[0].trim()).filter(Boolean);
+}
+mdAll.filter(inScope).forEach((f) => load(f, false));
+for (let depth = 0, frontier = [...notes]; depth < (config.pullLinkedDepth ?? 1) && frontier.length; depth++) {
+  const next = [];
+  for (const n of frontier) for (const t of linkTargets(n)) {
+    const f = mdByKey.get(t.normalize('NFC').toLowerCase()) || mdByKey.get(t.normalize('NFC').toLowerCase().replace(/\.md$/, ''));
+    if (f) { const m = load(f, true); if (m) next.push(m); }
+  }
+  frontier = next;
 }
 
 // URLs (all relative to site root, flat .html files so it works on any static host / file://)
@@ -90,7 +117,7 @@ for (const n of notes) {
 for (const b of books.values()) {
   if (!b.index) {
     // synthesize a cover page
-    const n = { id: `${F.books}/${b.name}/_index`, base: b.name, fm: {}, body: '', title: b.name, tags: [], aliases: [], kind: 'book', book: b.name, updated: '', path: uniquePath(`b/${slug(b.name)}/index.html`) };
+    const n = { id: `_books/${b.name}/_index`, base: b.name, fm: {}, body: '', title: b.name, tags: [], aliases: [], kind: 'book', book: b.name, updated: '', path: uniquePath(`b/${slug(b.name)}/index.html`) };
     notes.push(n); b.index = n;
   }
   b.chapters.sort((a, c) => (a.fm.order ?? 999) - (c.fm.order ?? 999) || a.base.localeCompare(c.base, 'ko'));
@@ -106,6 +133,7 @@ const byKey = new Map();
 const addKey = (k, n) => { k = k.normalize('NFC').toLowerCase(); if (!byKey.has(k)) byKey.set(k, n); };
 for (const n of notes) { addKey(n.id, n); addKey(n.base, n); addKey(n.title, n); n.aliases.forEach((a) => addKey(a, n)); }
 const assetsByName = new Map(assetFiles.map((f) => [path.basename(f).normalize('NFC').toLowerCase(), f]));
+const usedAssets = new Set();
 
 // ---------------------------------------------------------------- render
 function rel(fromPath, toPath) {
@@ -119,6 +147,7 @@ const md = createMarkdown({
   resolve: (name) => byKey.get(name.normalize('NFC').toLowerCase()) || byKey.get(name.normalize('NFC').toLowerCase().replace(/\.md$/, '')) || null,
   resolveAsset: (name) => {
     const f = assetsByName.get(path.basename(name).normalize('NFC').toLowerCase());
+    if (f) usedAssets.add(f);
     return f ? rel(currentPage.path, `files/${f}`) : null;
   },
   href: (note) => rel(currentPage.path, note.path),
@@ -167,7 +196,7 @@ if (CHECK) {
 }
 
 // ---------------------------------------------------------------- templates
-const KIND_LABEL = { book: '책', chapter: '챕터', term: '용어', company: '기업', inbox: 'Inbox', note: '노트' };
+const KIND_LABEL = { book: '책', chapter: '챕터', term: '용어', company: '기업', source: '자료', inbox: 'Inbox', note: '노트' };
 const STATUS_LABEL = { seed: '🌱 씨앗', growing: '🌿 성장중', evergreen: '🌳 완성' };
 
 function layout({ page, title, body, sidebar = '', toc = '', mermaid = false, bodyClass = '' }) {
@@ -342,7 +371,7 @@ function renderHome() {
   const covers = bookList.map((b) => {
     const n = b.index;
     return `<a class="book-card" href="${rel(page, n.path)}" style="--accent:${esc(n.fm.color || '#4f46e5')}">
-      <div class="book-spine"><span class="book-emoji">${esc(n.fm.icon || '📘')}</span><span class="book-name">${esc(b.title)}</span></div>
+      <div class="book-spine"><span class="book-emoji">${esc(n.fm.icon || '📘')}</span><span class="book-name">${esc(n.fm.short || b.title)}</span></div>
       <div class="book-info">
         <strong>${esc(b.title)}</strong>
         <small>${esc(n.fm.subtitle || n.excerpt.slice(0, 60))}</small>
@@ -351,8 +380,8 @@ function renderHome() {
       </div>
     </a>`;
   }).join('');
-  const recent = notes.filter((n) => n.kind !== 'book' && n.body).sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 8);
-  const inbox = notes.filter((n) => n.kind === 'inbox');
+  const recent = notes.filter((n) => n.kind !== 'book' && n.kind !== 'source' && n.kind !== 'inbox' && n.body).sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 8);
+  const inbox = notes.filter((n) => n.kind === 'inbox' || n.kind === 'source').sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 12);
   const counts = { term: notes.filter((n) => n.kind === 'term').length, company: notes.filter((n) => n.kind === 'company').length };
   const body = `<section class="home-hero">
       <h1>${esc(config.title)}</h1>
@@ -364,7 +393,7 @@ function renderHome() {
     <div class="shelf">${covers || '<p class="muted">vault/01_산업/ 아래에 산업 폴더를 만들면 책이 생깁니다.</p>'}</div>
     <div class="home-cols">
       <section><h2 class="section-h">최근 업데이트</h2><div class="note-list">${listCards(recent, page)}</div></section>
-      ${inbox.length ? `<section><h2 class="section-h">📥 Inbox <small class="muted">아직 정리 전</small></h2><div class="note-list">${listCards(inbox, page)}</div></section>` : ''}
+      ${inbox.length ? `<section><h2 class="section-h">📎 리서치 자료 <small class="muted">원문 요약 노트</small></h2><div class="note-list">${listCards(inbox, page)}</div></section>` : ''}
     </div>`;
   return layout({ page, title: '서재', body, bodyClass: 'home' });
 }
@@ -418,7 +447,7 @@ const index = notes.map((n) => ({
 }));
 write('assets/index.js', `window.__SI_INDEX__=${JSON.stringify(index)};`);
 for (const f of ['style.css', 'app.js']) fs.copyFileSync(path.join(ROOT, 'site', f), path.join(OUT, 'assets', f));
-for (const f of assetFiles) { const dst = path.join(OUT, 'files', f); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(path.join(CONTENT, f), dst); }
+for (const f of usedAssets) { const dst = path.join(OUT, 'files', f); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(path.join(CONTENT, f), dst); }
 write('.nojekyll', '');
 
 warnings.forEach((w) => console.log('  ⚠️ ', w));
